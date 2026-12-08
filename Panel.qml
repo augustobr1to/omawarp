@@ -487,6 +487,8 @@ Panel {
             locked: false
             titleOf: function(name) { return strings.t("families." + name) }
             descriptionOf: function(name) { return strings.t("families." + name + ".description") }
+            note: !warp.familiesUnverified ? ""
+              : warp.rememberedFamilies !== "" ? strings.t("families.lastSet") : strings.t("families.unknown")
             onPicked: function(name) { warp.setFamilies(name) }
           }
 
@@ -551,6 +553,8 @@ Panel {
     property bool locked: false
     property var titleOf: function(name) { return name }
     property var descriptionOf: function(name) { return "" }
+    // A line under the tiles, for what the tiles can't show on their own.
+    property string note: ""
     width: parent ? parent.width : 0
     spacing: Style.space(10)
 
@@ -583,6 +587,18 @@ Panel {
           onClicked: if (!section.locked) section.picked(modelData.name)
         }
       }
+    }
+
+    Text {
+      visible: section.note !== ""
+      width: parent.width
+      textFormat: Text.PlainText
+      horizontalAlignment: Text.AlignLeft
+      text: section.note
+      color: omawarp.dim
+      font.family: omawarp.fontFamily
+      font.pixelSize: Style.font.caption
+      wrapMode: Text.WordWrap
     }
   }
 

@@ -76,5 +76,7 @@
   "meta.demo": "%1 (demo)",
   "error.timeout": "warp-cli didn't answer in time; the WARP service may be stuck",
   "accountOrg": "%1 · %2",
-  "error.exit": "warp-cli exited with %1"
+  "error.exit": "warp-cli exited with %1",
+  "families.lastSet": "Last set in Omawarp. warp-cli doesn't report the filter, so a change made elsewhere won't show here.",
+  "families.unknown": "warp-cli doesn't report the filter. Pick one to set it; Omawarp then remembers your choice."
 }

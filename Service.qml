@@ -62,6 +62,9 @@ Item {
   // last set, kept in the plugin's own `dnsFilter` setting.
   readonly property string rememberedFamilies: Model.FAMILIES.indexOf(String((settings && settings.dnsFilter) || "")) !== -1 ? String(settings.dnsFilter) : ""
   readonly property string families: wantFamilies !== "" ? wantFamilies : (warpSettings.families !== "" ? warpSettings.families : rememberedFamilies)
+  // True while the filter shown is only what Omawarp last set, not something
+  // warp-cli confirmed: the panel must say so rather than claim protection.
+  readonly property bool familiesUnverified: wantFamilies === "" && warpSettings.families === ""
   signal familiesApplied(string filter)
   property string _familiesPending: ""
   readonly property bool busy: actionProc.running

@@ -15,7 +15,7 @@ The picture uses the built-in demo data, not a real connection.
 - **Connection check**: asks `https://www.cloudflare.com/cdn-cgi/trace` whether your traffic arrives through WARP, and shows the public IP and country Cloudflare sees. It runs only when you ask.
 - **Mode**: WARP, WARP with DNS over HTTPS, DNS only, or the local proxy, with `warp-cli mode`.
 - **Protocol**: MASQUE or WireGuard, with `warp-cli tunnel protocol set`.
-- **DNS filter**: off, malware, or malware and adult content, with `warp-cli dns families`. Hidden on Zero Trust devices, whose DNS policy comes from the organization.
+- **DNS filter**: off, malware, or malware and adult content, with `warp-cli dns families`. warp-cli never reports which filter is active, so the tiles show the one you last picked in Omawarp and say so. Hidden on Zero Trust devices, whose DNS policy comes from the organization.
 - **Fixes**: when warp-cli refuses to work, a line says why, and a click opens a terminal that fixes it: accepting the terms, starting `warp-svc`, registering the device, or enrolling in your Zero Trust team.
 
 ## Keyboard

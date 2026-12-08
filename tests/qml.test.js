@@ -58,3 +58,11 @@ test("the which probe has a time limit", () => {
   const service = fs.readFileSync(path.join(root, "Service.qml"), "utf8")
   assert.match(service, /Run \{\s+id: whichProc\s+timeoutMs:/)
 })
+
+test("the DNS filter never claims a state warp-cli didn't report", () => {
+  const service = read("Service.qml")
+  assert.match(service, /readonly property bool familiesUnverified: wantFamilies === "" && warpSettings\.families === ""/)
+  const panel = read("Panel.qml")
+  assert.match(panel, /note: !warp\.familiesUnverified \? ""/)
+  assert.match(panel, /strings\.t\("families\.lastSet"\)/)
+})

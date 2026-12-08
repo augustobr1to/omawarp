@@ -76,5 +76,7 @@
   "meta.demo": "%1 (demo)",
   "error.timeout": "O warp-cli não respondeu a tempo; o serviço do WARP pode estar travado",
   "accountOrg": "%1 · %2",
-  "error.exit": "o warp-cli terminou com o código %1"
+  "error.exit": "o warp-cli terminou com o código %1",
+  "families.lastSet": "Última escolha feita no Omawarp. O warp-cli não informa o filtro, então uma mudança feita em outro lugar não aparece aqui.",
+  "families.unknown": "O warp-cli não informa o filtro. Escolha um para definir; o Omawarp passa a lembrar a sua escolha."
 }

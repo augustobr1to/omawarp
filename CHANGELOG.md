@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- The DNS filter tiles say when the filter shown is only the one last set in Omawarp. warp-cli doesn't report the filter, so a change made elsewhere can't show here, and the panel no longer implies it can verify it.
+
 ## 1.0.3
 
 - Right-to-left languages: the labels in the panel's rows are anchored, so they mirror instead of overlapping the values.
