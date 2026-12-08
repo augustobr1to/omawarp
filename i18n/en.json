@@ -69,5 +69,10 @@
   "families.full.description": "Block malware and adult content (1.1.1.3)",
   "error.locked": "Your organization doesn't allow changing this here",
   "error.trace": "Couldn't reach Cloudflare to check the connection",
-  "hint": "t connect · v check · 1-4 mode · d dashboard · r refresh"
+  "hint": "t connect · v check · 1-4 mode · d dashboard · r refresh",
+  "meta.connectedDns": "Connected · DNS only",
+  "meta.connectedProxy": "Connected · proxy only",
+  "meta.unknown": "Status unknown",
+  "meta.demo": "%1 (demo)",
+  "error.timeout": "warp-cli didn't answer in time; the WARP service may be stuck"
 }

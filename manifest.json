@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "augustobr1to.omawarp",
   "name": "Omawarp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "augustobr1to",
   "license": "MIT",
   "description": "Cloudflare WARP in the Omarchy bar: connect, switch mode, protocol and DNS filter, see the tunnel's data centre and latency, and check what Cloudflare sees.",

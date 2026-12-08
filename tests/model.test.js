@@ -139,3 +139,54 @@ test("demo data covers each state with documentation addresses", () => {
   assert.equal(M.parseRegistration(M.demo("teams").registration).account, "team")
   assert.match(M.parseStats(on.stats).endpoint, /^192\.0\.2\./)
 })
+
+test("display text drops control, direction and zero-width characters", () => {
+  assert.equal(M.clean("a‮b​c\u0007d⁦e"), "abcde")
+  assert.equal(M.firstLine("\n\n  Error: boom‮\nsecond"), "Error: boom")
+  assert.equal(M.firstLine(""), "")
+  assert.equal(M.parseStatus('{"status":"Connecting","reason":"Est‮ablishing"}').reason, "Establishing")
+})
+
+test("a failed or killed status read never leaves a dead tunnel showing as connected", () => {
+  const up = M.parseStatus('{"status":"Connected","reason":"NetworkHealthy"}')
+  // One hiccup keeps what was shown.
+  const once = M.afterStatusRead(up, 1, "", "garbage", false, 0)
+  assert.equal(once.status, up)
+  assert.equal(once.failures, 1)
+  // The second in a row drops to unknown.
+  const twice = M.afterStatusRead(up, 1, "", "garbage", false, once.failures)
+  assert.equal(twice.status.state, "unknown")
+  // A killed read counts as a failure even if it printed something.
+  assert.equal(M.afterStatusRead(up, 0, '{"status":"Connected"}', "", true, 1).status.state, "unknown")
+  // A stopped service drops it at once.
+  const down = M.afterStatusRead(up, 1, "", "Unable to connect to the CloudflareWARP daemon: x", false, 0)
+  assert.equal(down.status.state, "unknown")
+  assert.equal(down.problem, "daemon")
+  // A good read resets the count.
+  const ok = M.afterStatusRead(twice.status, 0, '{"status":"Disconnected","reason":"Manual"}', "", false, 5)
+  assert.equal(ok.status.state, "disconnected")
+  assert.equal(ok.failures, 0)
+  assert.equal(M.afterStatusRead(up, 0, '{"status":"Unable","reason":"RegistrationMissing"}', "", false, 0).problem, "register")
+})
+
+test("coverage says how much traffic a mode carries", () => {
+  for (const m of ["warp", "Warp", "warp+doh", "WarpWithDnsOverHttps", "warp+dot", "tunnel_only"]) assert.equal(M.coverage(m), "full", m)
+  assert.equal(M.coverage("doh"), "dns")
+  assert.equal(M.coverage("DnsOverTls"), "dns")
+  assert.equal(M.coverage("proxy"), "proxy")
+  assert.equal(M.coverage("WarpProxy on port 40000"), "proxy")
+  assert.equal(M.coverage(""), "")
+  assert.equal(M.coverage("posture_only"), "")
+})
+
+test("the trace ignores ~/.curlrc and proxies", () => {
+  const cmd = [...M.traceCommand()]
+  assert.equal(cmd[1], "-q")
+  assert.deepEqual(cmd.slice(2, 4), ["--noproxy", "*"])
+})
+
+test("the proxy demo is connected in proxy mode", () => {
+  const d = M.demo("proxy")
+  assert.equal(M.parseStatus(d.status).state, "connected")
+  assert.equal(M.coverage(M.parseSettings(d.settings).mode), "proxy")
+})

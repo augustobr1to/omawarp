@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1
+
+- The bar and panel only show the locked cloud and plain "Connected" when every connection goes through WARP. In DNS-only and proxy modes they say "DNS only" or "proxy only", with an open cloud.
+- If warp-cli stops answering, or the WARP service stops, the state drops to "Status unknown" instead of showing the last known connection.
+- Every warp-cli call has a time limit, so a stuck service can no longer leave the panel unable to connect or disconnect.
+- The connection check is cleared when the connection or the mode changes, and it ignores `~/.curlrc` and proxy settings, so it reports this machine's own route.
+- The `connect`, `disconnect` and `toggleWarp` commands no longer open a terminal (or a password prompt) when something is in the way; they print what it is.
+- Demo data is marked "(demo)".
+- Error lines drop control and invisible direction characters.
+
 ## 1.0.0
 
 First release.

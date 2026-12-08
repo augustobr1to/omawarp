@@ -72,7 +72,7 @@ For scripts and Hyprland key bindings, through `omarchy-shell augustobr1to.omawa
 | `protocol <MASQUE\|WireGuard>` | change the tunnel protocol |
 | `families <off\|malware\|full>` | change the DNS filter |
 | `verify`, `trace` | run the connection check, then print its result |
-| `demo <connected\|off\|connecting\|teams\|tos\|unregistered>` | show invented data instead of your client; `demo ""` goes back |
+| `demo <connected\|off\|connecting\|teams\|proxy\|tos\|unregistered>` | show invented data instead of your client; `demo ""` goes back |
 
 A key binding, in `~/.config/hypr/bindings.lua` (pick a key that's free on your setup; `omarchy menu keybindings --print` lists the ones in use):
 
@@ -88,7 +88,9 @@ What's planned is in [TODO.md](TODO.md), and what changed is in [CHANGELOG.md](C
 - Omawarp never passes `--accept-tos`. Accepting Cloudflare's terms is yours to do, once, in the terminal the panel opens.
 - The terminal fixes run fixed scripts. The one variable part, your team name, is checked against a strict pattern and passed as an argument, not pasted into the script.
 - Everything warp-cli and the trace endpoint return is bounded, checked against known values, and shown as plain text. Device and account identifiers are dropped on read.
-- The only network request Omawarp makes itself is the connection check, to a fixed HTTPS address with a 6 second timeout and a 4 KB limit, and only when you ask.
+- The only network request Omawarp makes itself is the connection check, to a fixed HTTPS address with a 6 second timeout and a 4 KB limit, and only when you ask. It ignores `~/.curlrc` and proxy settings.
+- Every warp-cli call has a time limit, runs in your home directory, and a read that fails twice in a row shows the state as unknown rather than the last one seen.
+- "Connected" with the locked cloud means every connection goes through WARP; DNS-only and proxy modes say so. The `connect`, `disconnect` and `toggleWarp` commands never open a terminal.
 
 `tests/` covers this, including markup-shaped input.
 
@@ -97,7 +99,7 @@ What's planned is in [TODO.md](TODO.md), and what changed is in [CHANGELOG.md](C
 ```bash
 node --test tests/*.test.js
 omarchy plugin validate .
-omarchy agent look plugin . --set demoState=connected   # or off, connecting, teams, tos, unregistered
+omarchy agent look plugin . --set demoState=connected   # or off, connecting, teams, proxy, tos, unregistered
 ```
 
 To run your changes, push them and run `omarchy plugin update augustobr1to.omawarp`.

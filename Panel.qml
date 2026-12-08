@@ -71,11 +71,24 @@ Panel {
   readonly property real openPanelIndicatorWidth: barLabel !== "" ? button.paintedContentWidth : 0
 
   readonly property bool warning: warp.installed && warp.problem !== ""
-  readonly property string stateText: !warp.installed ? strings.t("meta.missing")
+  // "Connected" claims protection only in a mode that tunnels every
+  // connection; DNS-only and proxy modes say what they carry.
+  readonly property string connectedText: warp.coverage === "dns" ? strings.t("meta.connectedDns")
+    : warp.coverage === "proxy" ? strings.t("meta.connectedProxy")
+    : warp.stats.colo !== "" ? strings.t("meta.connectedColo").arg(warp.stats.colo)
+    : strings.t("meta.connected")
+  readonly property string liveStateText: !warp.installed ? strings.t("meta.missing")
     : warp.problem !== "" ? strings.t("problem." + warp.problem)
     : warp.connecting ? strings.t("meta.connecting")
-    : warp.connected ? (warp.stats.colo !== "" ? strings.t("meta.connectedColo").arg(warp.stats.colo) : strings.t("meta.connected"))
+    : warp.connected ? omawarp.connectedText
+    : warp.status.state === "unknown" ? strings.t("meta.unknown")
     : strings.t("meta.disconnected")
+  // Canned data is marked, so a demo left running is never mistaken for a
+  // real connection.
+  readonly property string stateText: warp.demoing ? strings.t("meta.demo").arg(liveStateText) : liveStateText
+  readonly property string stateGlyph: !(warp.connected || warp.connecting) ? "\u{F0164}"
+    : warp.coverage === "full" ? "\u{F11F1}"
+    : warp.coverage === "" ? "\u{F015F}" : "\u{F0163}"
   readonly property string powerHint: warp.problem !== "" ? strings.t("power.fix")
     : warp.connected ? strings.t("power.off") : strings.t("power.on")
 
@@ -110,6 +123,7 @@ Panel {
   function errorText(key) {
     if (key === "locked") return strings.t("error.locked")
     if (key === "trace") return strings.t("error.trace")
+    if (key === "timeout") return strings.t("error.timeout")
     return key
   }
 
@@ -148,9 +162,11 @@ Panel {
     function hide(): void { omawarp.close() }
     function toggle(): void { omawarp.toggle() }
     function refresh(): string { warp.refresh(); warp.readDetails(); return "ok" }
-    function connect(): string { warp.setConnected(true); return "ok" }
-    function disconnect(): string { warp.setConnected(false); return "ok" }
-    function toggleWarp(): string { warp.toggle(); return "ok" }
+    // These never open the fix terminal (a sudo prompt, the terms): a script
+    // gets told what's in the way, and a click on the panel fixes it.
+    function connect(): string { if (warp.problem !== "") return warp.problem; warp.setConnected(true); return "ok" }
+    function disconnect(): string { if (warp.problem !== "") return warp.problem; warp.setConnected(false); return "ok" }
+    function toggleWarp(): string { if (warp.problem !== "") return warp.problem; warp.toggle(); return "ok" }
     // Connected, Connecting, Disconnected, Unable, or the problem in the way.
     function status(): string {
       if (!warp.installed) return "missing"
@@ -172,9 +188,9 @@ Panel {
     // Ask Cloudflare whether this machine's traffic arrives through WARP.
     function verify(): string { warp.verify(); return "ok" }
     function trace(): string { return warp.trace.ok ? "warp=" + warp.trace.warp + " colo=" + warp.trace.colo : "unknown" }
-    // demo connected|off|connecting|teams|tos|unregistered; demo "" goes back.
+    // demo connected|off|connecting|teams|proxy|tos|unregistered; demo "" goes back.
     function demo(kind: string): string {
-      omawarp.demoState = ["connected", "off", "connecting", "teams", "tos", "unregistered"].indexOf(kind) !== -1 ? kind : ""
+      omawarp.demoState = ["connected", "off", "connecting", "teams", "proxy", "tos", "unregistered"].indexOf(kind) !== -1 ? kind : ""
       return omawarp.demoState || "real"
     }
   }
@@ -183,7 +199,7 @@ Panel {
     id: button
     anchors.fill: parent
     bar: omawarp.bar
-    text: warp.connected || warp.connecting ? "\u{F11F1}" : "\u{F0164}"
+    text: omawarp.stateGlyph
     dimmed: !warp.connected && !omawarp.warning
     active: omawarp.warning
     labelText: omawarp.barLabel
@@ -248,7 +264,7 @@ Panel {
             iconComponent: Component {
               Text {
                 textFormat: Text.PlainText
-                text: warp.connected || warp.connecting ? "\u{F11F1}" : "\u{F0164}"
+                text: omawarp.stateGlyph
                 color: omawarp.warning ? omawarp.urgent : omawarp.foreground
                 font.family: omawarp.fontFamily
                 font.pixelSize: Style.font.display

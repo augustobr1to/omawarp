@@ -16,6 +16,22 @@ function str(value, max) {
   return text.length > limit ? text.slice(0, limit) : text
 }
 
+// Text for display: no control characters, and none of the invisible
+// direction or zero-width marks that can make one string look like another.
+function clean(value, max) {
+  return str(value, max).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+}
+
+// The first non-empty line of a command's output, cleaned, for an error line.
+function firstLine(output) {
+  var lines = str(output, 4000).split("\n")
+  for (var i = 0; i < lines.length; i++) {
+    var line = clean(lines[i], 400).trim()
+    if (line !== "") return line.slice(0, 200)
+  }
+  return ""
+}
+
 function num(value) {
   var n = Number(value)
   return isFinite(n) && n >= 0 ? n : 0
@@ -41,10 +57,10 @@ function words(tag) {
 
 // A reason is a string ("Manual") or a one-key object ({"EstablishingConnection": "…"}).
 function reasonKey(reason) {
-  if (typeof reason === "string") return str(reason, 80)
+  if (typeof reason === "string") return clean(reason, 80)
   if (reason && typeof reason === "object" && !Array.isArray(reason)) {
     var keys = Object.keys(reason)
-    if (keys.length > 0) return str(keys[0], 80)
+    if (keys.length > 0) return clean(keys[0], 80)
   }
   return ""
 }
@@ -64,6 +80,42 @@ function parseStatus(text) {
   out.reason = reasonKey(data.reason)
   out.reasonText = words(out.reason)
   return out
+}
+
+// What one status read means for the panel. A read that fails or is killed
+// twice in a row, or a stopped service, drops the last known state to
+// "unknown" so a dead tunnel never keeps showing as connected.
+//   prev      the status shown so far
+//   failures  failed reads in a row before this one
+function afterStatusRead(prev, exitCode, out, err, timedOut, failures) {
+  var found = problem(String(out || "") + "\n" + String(err || ""))
+  var parsed = timedOut ? parseStatus("") : parseStatus(out)
+  if (parsed.ok) {
+    return {
+      status: parsed, failures: 0,
+      problem: parsed.state === "unable" && /registration/i.test(parsed.reason) ? "register" : found
+    }
+  }
+  var count = failures + 1
+  var stale = found === "daemon" || count >= 2
+  return {
+    status: stale ? parseStatus("") : prev,
+    failures: count,
+    problem: found
+  }
+}
+
+// How much of the machine's traffic a connected client carries, by mode:
+//   full   everything goes through the tunnel
+//   dns    only DNS queries (doh, dot)
+//   proxy  only apps pointed at the local SOCKS5 proxy
+//   ""     the mode isn't known yet
+function coverage(mode) {
+  var m = normalizeMode(mode)
+  if (m === "warp" || m === "warp+doh" || m === "warp+dot" || m === "tunnel_only") return "full"
+  if (m === "doh" || m === "dot") return "dns"
+  if (m === "proxy") return "proxy"
+  return ""
 }
 
 // Without a terminal and without `--accept-tos`, every warp-cli command prints
@@ -206,7 +258,8 @@ function parseStats(text) {
 var TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
 
 function traceCommand() {
-  return ["curl", "--silent", "--show-error", "--max-time", "6", "--max-filesize", "4096", "--proto", "=https", TRACE_URL]
+  // -q first: ignore ~/.curlrc. --noproxy: report this machine's own route.
+  return ["curl", "-q", "--noproxy", "*", "--silent", "--show-error", "--max-time", "6", "--max-filesize", "4096", "--proto", "=https", TRACE_URL]
 }
 
 function parseTrace(text) {
@@ -301,7 +354,7 @@ function demo(kind) {
     protocol: "MASQUE (HTTPS via UDP)", edge: { colo: "GRU", metal: "000000" }
   })
   var settings = JSON.stringify({ settings: {
-    always_on: kind !== "off", switch_locked: false, operation_mode: "warp", warp_tunnel_protocol: "masque", families: "malware"
+    always_on: kind !== "off", switch_locked: false, operation_mode: kind === "proxy" ? "proxy" : "warp", warp_tunnel_protocol: "masque", families: "malware"
   } })
   var registration = JSON.stringify({
     id: "00000000-0000-0000-0000-000000000000", managed: kind === "teams",
@@ -323,6 +376,7 @@ function demo(kind) {
 
 if (typeof module !== "undefined") {
   module.exports = {
+    clean: clean, firstLine: firstLine, afterStatusRead: afterStatusRead, coverage: coverage,
     words: words, parseStatus: parseStatus, needsTos: needsTos, daemonDown: daemonDown, notRegistered: notRegistered,
     parseRegistration: parseRegistration, accountKind: accountKind, normalizeMode: normalizeMode,
     normalizeProtocol: normalizeProtocol, normalizeFamilies: normalizeFamilies, parseSettings: parseSettings,

@@ -1,0 +1,40 @@
+// Static checks on the QML for rules that tests of Model.js can't reach.
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const path = require("node:path")
+
+const root = path.join(__dirname, "..")
+const read = (name) => fs.readFileSync(path.join(root, name), "utf8")
+const qmlFiles = fs.readdirSync(root).filter((f) => f.endsWith(".qml"))
+
+test("IPC calls never open the fix terminal", () => {
+  const panel = read("Panel.qml")
+  for (const name of ["connect", "disconnect", "toggleWarp"]) {
+    const line = panel.split("\n").find((l) => l.includes("function " + name + "(): string"))
+    assert.ok(line, name)
+    assert.match(line, /if \(warp\.problem !== ""\) return warp\.problem;/, name)
+  }
+})
+
+test("every process has a watchdog and runs in the home directory", () => {
+  const run = read("Run.qml")
+  assert.match(run, /property int timeoutMs:/)
+  assert.match(run, /run\.timedOut = true; run\.running = false/)
+  assert.match(run, /workingDirectory: Quickshell\.env\("HOME"\)/)
+  const service = read("Service.qml")
+  const bare = service.match(/^\s*Process \{[\s\S]*?\n  \}/gm) || []
+  for (const block of bare) assert.match(block, /workingDirectory:/, "a bare Process without a working directory")
+  // Every other process is a Run, which carries both.
+  assert.equal(bare.length, 1)
+})
+
+test("every Text sets PlainText, and the palette is always qualified", () => {
+  for (const f of qmlFiles) {
+    const src = read(f)
+    const texts = src.match(/\n\s*Text \{/g) || []
+    const plain = src.match(/textFormat: Text\.PlainText/g) || []
+    assert.equal(plain.length, texts.length, f)
+    assert.doesNotMatch(src, /(^|[^.\w])Color\./m, f + " uses an unqualified Color")
+  }
+})
