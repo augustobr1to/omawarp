@@ -57,7 +57,13 @@ Item {
   readonly property bool usable: installed && problem === ""
   readonly property string mode: wantMode !== "" ? wantMode : warpSettings.mode
   readonly property string protocol: wantProtocol !== "" ? wantProtocol : warpSettings.protocol
-  readonly property string families: wantFamilies !== "" ? wantFamilies : warpSettings.families
+  // warp-cli can set the DNS filter but never reports it (2026.9: not in
+  // `settings list`, text or JSON). So the filter shown is the one Omawarp
+  // last set, kept in the plugin's own `dnsFilter` setting.
+  readonly property string rememberedFamilies: Model.FAMILIES.indexOf(String((settings && settings.dnsFilter) || "")) !== -1 ? String(settings.dnsFilter) : ""
+  readonly property string families: wantFamilies !== "" ? wantFamilies : (warpSettings.families !== "" ? warpSettings.families : rememberedFamilies)
+  signal familiesApplied(string filter)
+  property string _familiesPending: ""
   readonly property bool busy: actionProc.running
   // How much traffic the tunnel carries in the current mode: full, dns,
   // proxy, or "" while the mode isn't known.
@@ -145,6 +151,7 @@ Item {
     if (demoing) { wantFamilies = filter; return true }
     if (!runAction(Model.familiesCommand(filter))) return false
     wantFamilies = filter
+    _familiesPending = filter
     return true
   }
 
@@ -172,6 +179,7 @@ Item {
 
   function settleAction(exitCode, output, timedOut) {
     if (timedOut) {
+      _familiesPending = ""
       lastError = "timeout"
       wantConnected = -1
       wantMode = ""
@@ -182,9 +190,13 @@ Item {
     }
     var found = Model.problem(output)
     if (found !== "") problem = found
-    if (exitCode === 0 && found === "") lastError = ""
+    if (exitCode === 0 && found === "") {
+      lastError = ""
+      if (_familiesPending !== "") familiesApplied(_familiesPending)
+    }
     else if (Model.refusedBySwitchLock(output)) lastError = "locked"
     else if (found === "") lastError = Model.firstLine(output) || ("warp-cli exited with " + exitCode)
+    _familiesPending = ""
     wantConnected = -1
     wantMode = ""
     wantProtocol = ""

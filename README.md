@@ -55,6 +55,7 @@ This removes the widget only; WARP and its settings stay as they are.
 | `label` | `Off` | Optional text beside the bar icon while connected: `Colo` (the data centre), `Mode`, or `Title` (Omawarp). |
 | `refreshIntervalSec` | `10` | How often the status is read while the panel is closed. |
 | `teamName` | empty | Your Zero Trust team, as in `<team>.cloudflareaccess.com`. When set, an unregistered device offers to enroll in it. |
+| `dnsFilter` | empty | The DNS filter Omawarp last set. warp-cli never reports the filter, so this is what the tiles show; it isn't meant to be edited by hand. |
 
 While the panel is closed, only `warp-cli --json status` runs, a local call to `warp-svc`. While it's open, the status and the tunnel stats are read every 3 seconds.
 

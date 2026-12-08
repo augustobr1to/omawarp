@@ -190,3 +190,8 @@ test("the proxy demo is connected in proxy mode", () => {
   assert.equal(M.parseStatus(d.status).state, "connected")
   assert.equal(M.coverage(M.parseSettings(d.settings).mode), "proxy")
 })
+
+test("placeholder endpoints are hidden", () => {
+  assert.equal(M.parseStats('{"v4_endpoint":"0.0.0.0","v6_endpoint":"::","edge":{"colo":"GRU"}}').endpoint, "")
+  assert.equal(M.parseStats('{"v4_endpoint":"0.0.0.0","v6_endpoint":"2606:4700:103::2"}').endpoint, "2606:4700:103::2")
+})

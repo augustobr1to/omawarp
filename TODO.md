@@ -2,9 +2,10 @@
 
 ## Confirm on a real machine
 
-- [ ] **DNS filter state**: `warp-cli --json settings list` showed no families field in the output this was built from, so the tile only lights up if a `families`, `family_mode` or `dns_families` key exists. Find the real key, or read it with another command.
+- [x] **DNS filter state**: confirmed on warp-cli 2026.9 that the filter is never reported (not in `settings list`, text or JSON); Omawarp now remembers the filter it last set. A filter set outside Omawarp still shows as unknown.
 - [ ] **Organization name**: where `registration show` puts the Zero Trust organization.
-- [ ] **Every fix**: the terms, the stopped service, registration and enrollment were checked with demo data only.
+- [ ] **Every fix**: the terms detection was confirmed on a real client (2026.9); the stopped-service, registration and enrollment fixes were checked with demo data only.
+- [x] **Real client** (2026.9.3927.0, Free): status, registration, settings, tunnel stats, the connection check, connect, disconnect, mode and protocol changes all confirmed.
 
 ## Features
 

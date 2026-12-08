@@ -225,7 +225,9 @@ function parseSettings(text) {
 
 function safeIp(value) {
   var ip = str(value, 64)
-  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip)) return ip
+  // 0.0.0.0 and :: are placeholders (warp-cli 2026.9 reports 0.0.0.0 as
+  // the MASQUE endpoint), not addresses worth showing.
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip !== "0.0.0.0") return ip
   if (/^[0-9A-Fa-f:]+$/.test(ip) && ip.indexOf(":") !== -1 && ip !== "::") return ip
   return ""
 }

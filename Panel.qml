@@ -147,9 +147,21 @@ Panel {
     Qt.callLater(function() { if (panel.loadedContent) panel.loadedContent.forceActiveFocus() })
   }
 
+  // Applied locally first so the panel redraws at once; the shell.json write
+  // comes back through the bar as the same value. Only Omawarp's own entry.
+  function persistSettings(values) {
+    var entry = { id: omawarp.moduleName }
+    for (var existing in omawarp.settings) if (existing !== "id") entry[existing] = omawarp.settings[existing]
+    for (var key in values) entry[key] = values[key]
+    omawarp.settings = entry
+    if (omawarp.bar && omawarp.bar.shell && typeof omawarp.bar.shell.updateEntryInline === "function")
+      omawarp.bar.shell.updateEntryInline(omawarp.moduleName, entry)
+  }
+
   Service {
     id: warp
     settings: omawarp.settings
+    onFamiliesApplied: function(filter) { omawarp.persistSettings({ dnsFilter: filter }) }
     panelOpen: omawarp.opened
     demo: omawarp.demoState
   }

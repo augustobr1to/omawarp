@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+Found by testing against a real WARP client (2026.9.3927.0):
+
+- The DNS filter tiles now show the filter you last picked in Omawarp. warp-cli can set the filter but never reports it, so Omawarp remembers your choice in its `dnsFilter` setting.
+- The Endpoint line is hidden when warp-cli reports the placeholder `0.0.0.0` (as it does over MASQUE).
+
 ## 1.0.1
 
 - The bar and panel only show the locked cloud and plain "Connected" when every connection goes through WARP. In DNS-only and proxy modes they say "DNS only" or "proxy only", with an open cloud.
