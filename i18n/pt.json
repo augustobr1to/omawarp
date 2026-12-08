@@ -74,5 +74,7 @@
   "meta.connectedProxy": "Conectado · só proxy",
   "meta.unknown": "Status desconhecido",
   "meta.demo": "%1 (demo)",
-  "error.timeout": "O warp-cli não respondeu a tempo; o serviço do WARP pode estar travado"
+  "error.timeout": "O warp-cli não respondeu a tempo; o serviço do WARP pode estar travado",
+  "accountOrg": "%1 · %2",
+  "error.exit": "o warp-cli terminou com o código %1"
 }

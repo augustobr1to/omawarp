@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- Right-to-left languages: the labels in the panel's rows are anchored, so they mirror instead of overlapping the values.
+- The status is read every 30 seconds while the panel is closed (was 10), in line with Omarchy's own widgets. `refreshIntervalSec` still changes it.
+- The `which warp-cli` probe has a time limit too.
+- "warp-cli exited with …" and the account and organization line are translated as whole strings.
+
 ## 1.0.2
 
 Found by testing against a real WARP client (2026.9.3927.0):

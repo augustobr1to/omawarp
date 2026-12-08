@@ -53,7 +53,7 @@ This removes the widget only; WARP and its settings stay as they are.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `label` | `Off` | Optional text beside the bar icon while connected: `Colo` (the data centre), `Mode`, or `Title` (Omawarp). |
-| `refreshIntervalSec` | `10` | How often the status is read while the panel is closed. |
+| `refreshIntervalSec` | `30` | How often the status is read while the panel is closed. |
 | `teamName` | empty | Your Zero Trust team, as in `<team>.cloudflareaccess.com`. When set, an unregistered device offers to enroll in it. |
 | `dnsFilter` | empty | The DNS filter Omawarp last set. warp-cli never reports the filter, so this is what the tiles show; it isn't meant to be edited by hand. |
 

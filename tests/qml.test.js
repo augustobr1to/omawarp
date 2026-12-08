@@ -25,8 +25,8 @@ test("every process has a watchdog and runs in the home directory", () => {
   const service = read("Service.qml")
   const bare = service.match(/^\s*Process \{[\s\S]*?\n  \}/gm) || []
   for (const block of bare) assert.match(block, /workingDirectory:/, "a bare Process without a working directory")
-  // Every other process is a Run, which carries both.
-  assert.equal(bare.length, 1)
+  // Every process is a Run, which carries both, the `which` probe included.
+  assert.equal(bare.length, 0)
 })
 
 test("every Text sets PlainText, and the palette is always qualified", () => {
@@ -37,4 +37,24 @@ test("every Text sets PlainText, and the palette is always qualified", () => {
     assert.equal(plain.length, texts.length, f)
     assert.doesNotMatch(src, /(^|[^.\w])Color\./m, f + " uses an unqualified Color")
   }
+})
+
+test("rows mirror for right-to-left: labels are anchored, never placed by x", () => {
+  const panel = fs.readFileSync(path.join(root, "Panel.qml"), "utf8")
+  const label = panel.slice(panel.indexOf("id: rowLabel"), panel.indexOf("id: rowLabel") + 300)
+  assert.match(label, /anchors\.left: parent\.left/)
+  assert.doesNotMatch(panel, /actions\.x - x/)
+  assert.doesNotMatch(panel, /^\s+x: Style\.space/m)
+})
+
+test("no translated text is glued together in QML", () => {
+  const panel = fs.readFileSync(path.join(root, "Panel.qml"), "utf8")
+  assert.doesNotMatch(panel, /" · " \+|\+ " · "/)
+  const service = fs.readFileSync(path.join(root, "Service.qml"), "utf8")
+  assert.doesNotMatch(service, /"warp-cli exited with/)
+})
+
+test("the which probe has a time limit", () => {
+  const service = fs.readFileSync(path.join(root, "Service.qml"), "utf8")
+  assert.match(service, /Run \{\s+id: whichProc\s+timeoutMs:/)
 })

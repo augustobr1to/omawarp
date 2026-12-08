@@ -7,7 +7,7 @@ import "Model.js" as Model
 // shell, and never with `--accept-tos`: the terms are the person's to accept.
 //
 // Polling: `warp-cli --json status` is a local IPC call to warp-svc, so it is
-// cheap. It runs every refreshIntervalSec (default 10s) while the panel is
+// cheap. It runs every refreshIntervalSec (default 30s) while the panel is
 // closed, and every 3 seconds while it is open, together with the tunnel
 // stats. Settings and registration are read when the panel opens and after
 // every change. Nothing here touches the network except the trace check,
@@ -25,7 +25,7 @@ Item {
 
   readonly property int idleInterval: {
     var s = Number(settings && settings.refreshIntervalSec)
-    return Math.max(3, Math.min(3600, isFinite(s) && s > 0 ? s : 10)) * 1000
+    return Math.max(3, Math.min(3600, isFinite(s) && s > 0 ? s : 30)) * 1000
   }
   readonly property string teamName: Model.safeTeam(settings ? settings.teamName : "")
 
@@ -103,7 +103,7 @@ Item {
 
   function refresh() {
     if (demoing || !probed) return
-    if (!installed) { if (!whichProc.running) whichProc.running = true; return }
+    if (!installed) { whichProc.start(["which", "warp-cli"]); return }
     statusProc.start(Model.statusCommand())
     if (panelOpen && status.state === "connected") statsProc.start(Model.statsCommand())
   }
@@ -195,7 +195,7 @@ Item {
       if (_familiesPending !== "") familiesApplied(_familiesPending)
     }
     else if (Model.refusedBySwitchLock(output)) lastError = "locked"
-    else if (found === "") lastError = Model.firstLine(output) || ("warp-cli exited with " + exitCode)
+    else if (found === "") lastError = Model.firstLine(output) || ("exit:" + exitCode)
     _familiesPending = ""
     wantConnected = -1
     wantMode = ""
@@ -235,15 +235,15 @@ Item {
     onTriggered: root.flashKey = ""
   }
 
-  Process {
+  // `which` through Run, so even this probe has a time limit.
+  Run {
     id: whichProc
-    command: ["which", "warp-cli"]
-    workingDirectory: Quickshell.env("HOME") || "/"
-    running: true
-    onExited: function(exitCode) {
+    timeoutMs: 5000
+    Component.onCompleted: start(["which", "warp-cli"])
+    onFinished: function(exitCode, out, err) {
       root.probed = true
       if (root.demoing) return
-      root.installed = exitCode === 0
+      root.installed = !timedOut && exitCode === 0
       if (root.installed) { root.refresh(); root.readDetails() }
     }
   }

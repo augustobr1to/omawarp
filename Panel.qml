@@ -124,6 +124,7 @@ Panel {
     if (key === "locked") return strings.t("error.locked")
     if (key === "trace") return strings.t("error.trace")
     if (key === "timeout") return strings.t("error.timeout")
+    if (key.indexOf("exit:") === 0) return strings.t("error.exit").arg(Commons.I18n.formatNumber(Number(key.slice(5))))
     return key
   }
 
@@ -406,8 +407,10 @@ Panel {
 
             ValueRow {
               label: strings.t("row.account")
-              value: warp.registration.account === "" ? "" : strings.t("account." + warp.registration.account)
-                + (warp.registration.organization !== "" ? " · " + warp.registration.organization : "")
+              value: warp.registration.account === "" ? ""
+                : warp.registration.organization !== ""
+                  ? strings.t("accountOrg").arg(strings.t("account." + warp.registration.account)).arg(warp.registration.organization)
+                  : strings.t("account." + warp.registration.account)
             }
 
             ValueRow {
@@ -635,6 +638,8 @@ Panel {
     Text {
       id: rowLabel
       width: parent.width * omawarp.labelColumnRatio
+      // Anchored, not placed by x, so right-to-left layouts mirror it.
+      anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
       text: valueRow.label

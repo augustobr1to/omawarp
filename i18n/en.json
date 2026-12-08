@@ -74,5 +74,7 @@
   "meta.connectedProxy": "Connected · proxy only",
   "meta.unknown": "Status unknown",
   "meta.demo": "%1 (demo)",
-  "error.timeout": "warp-cli didn't answer in time; the WARP service may be stuck"
+  "error.timeout": "warp-cli didn't answer in time; the WARP service may be stuck",
+  "accountOrg": "%1 · %2",
+  "error.exit": "warp-cli exited with %1"
 }
