@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "augustobr1to.omawarp",
+  "name": "Omawarp",
+  "version": "1.0.0",
+  "author": "augustobr1to",
+  "license": "MIT",
+  "description": "Cloudflare WARP in the Omarchy bar: connect, switch mode, protocol and DNS filter, see the tunnel's data centre and latency, and check what Cloudflare sees.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Omawarp",
+    "description": "Cloudflare WARP status, connect, mode, protocol, DNS filter and a connection check.",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 10,
+      "label": "Off",
+      "teamName": ""
+    },
+    "schema": [
+      {
+        "key": "label",
+        "type": "enum",
+        "label": "Bar label",
+        "options": [
+          "Off",
+          "Colo",
+          "Mode",
+          "Title"
+        ],
+        "defaultValue": "Off",
+        "description": "Optional text beside the icon while connected: the Cloudflare data centre, the mode, or the plugin title."
+      },
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Refresh interval while closed (seconds)",
+        "min": 3,
+        "max": 3600,
+        "step": 1,
+        "defaultValue": 10
+      },
+      {
+        "key": "teamName",
+        "type": "string",
+        "label": "Zero Trust team name",
+        "defaultValue": "",
+        "description": "Your <team>.cloudflareaccess.com name. When set, an unregistered device offers to enroll in it."
+      }
+    ]
+  }
+}

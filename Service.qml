@@ -1,0 +1,318 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Model.js" as Model
+
+// Talks to warp-cli. Every command goes in as an argv list, never through a
+// shell, and never with `--accept-tos`: the terms are the person's to accept.
+//
+// Polling: `warp-cli --json status` is a local IPC call to warp-svc, so it is
+// cheap. It runs every refreshIntervalSec (default 10s) while the panel is
+// closed, and every 3 seconds while it is open, together with the tunnel
+// stats. Settings and registration are read when the panel opens and after
+// every change. Nothing here touches the network except the trace check,
+// which runs only when asked for.
+Item {
+  id: root
+  visible: false
+
+  property var settings: ({})
+  property bool panelOpen: false
+  // "connected", "off", "connecting", "teams", "tos" or "unregistered": show
+  // canned data and run nothing.
+  property string demo: ""
+  readonly property bool demoing: demo !== ""
+
+  readonly property int idleInterval: {
+    var s = Number(settings && settings.refreshIntervalSec)
+    return Math.max(3, Math.min(3600, isFinite(s) && s > 0 ? s : 10)) * 1000
+  }
+  readonly property string teamName: Model.safeTeam(settings ? settings.teamName : "")
+
+  property bool installed: true
+  // Nothing runs until `which` has answered, so a missing CLI never gets spawned.
+  property bool probed: false
+  property var status: Model.parseStatus("")
+  property var stats: Model.parseStats("")
+  property var warpSettings: Model.parseSettings("")
+  property var registration: Model.parseRegistration("")
+  property var trace: Model.parseTrace("")
+  readonly property bool tracing: traceProc.running
+  // "tos", "daemon", "register" or "": what stops warp-cli from working.
+  property string problem: ""
+  property string lastError: ""
+  property string flashKey: ""
+
+  // A switch flips the instant it is clicked; this holds the requested state
+  // until the next status read confirms or undoes it.
+  property int wantConnected: -1
+  property string wantMode: ""
+  property string wantProtocol: ""
+  property string wantFamilies: ""
+
+  readonly property bool connected: wantConnected === -1 ? status.state === "connected" : wantConnected === 1
+  readonly property bool connecting: wantConnected === -1 && status.state === "connecting"
+  readonly property bool usable: installed && problem === ""
+  readonly property string mode: wantMode !== "" ? wantMode : warpSettings.mode
+  readonly property string protocol: wantProtocol !== "" ? wantProtocol : warpSettings.protocol
+  readonly property string families: wantFamilies !== "" ? wantFamilies : warpSettings.families
+  readonly property bool busy: actionProc.running
+
+  function flash(key) {
+    flashKey = key
+    flashTimer.restart()
+  }
+
+  function applyDemo() {
+    if (demo === "") {
+      status = Model.parseStatus("")
+      stats = Model.parseStats("")
+      warpSettings = Model.parseSettings("")
+      registration = Model.parseRegistration("")
+      trace = Model.parseTrace("")
+      problem = ""
+      Qt.callLater(refresh)
+      Qt.callLater(readDetails)
+      return
+    }
+    var canned = Model.demo(demo)
+    installed = true
+    lastError = ""
+    wantConnected = -1
+    wantMode = ""
+    wantProtocol = ""
+    wantFamilies = ""
+    problem = canned.problem
+    status = Model.parseStatus(canned.status)
+    stats = Model.parseStats(canned.stats)
+    warpSettings = Model.parseSettings(canned.settings)
+    registration = Model.parseRegistration(canned.registration)
+    trace = Model.parseTrace("")
+  }
+
+  function refresh() {
+    if (demoing || !probed) return
+    if (!installed) { if (!whichProc.running) whichProc.running = true; return }
+    if (statusProc.start(Model.statusCommand())) watchdog.restart()
+    if (panelOpen && status.state === "connected" && !statsProc.running) statsProc.running = true
+  }
+
+  // The slower reads: what the panel's tiles and account line show.
+  function readDetails() {
+    if (demoing || !probed || !installed) return
+    if (!settingsProc.running) settingsProc.running = true
+    registrationProc.start(Model.registrationCommand())
+  }
+
+  function runAction(command) {
+    if (demoing || command.length === 0) return false
+    lastError = ""
+    return actionProc.start(command)
+  }
+
+  function setConnected(next) {
+    if (demoing) { demo = next ? "connected" : "off"; return }
+    if (problem !== "") { fix(); return }
+    if (next === connected) return
+    if (runAction(Model.powerCommand(next))) wantConnected = next ? 1 : 0
+  }
+
+  function toggle() { setConnected(!connected) }
+
+  function setMode(mode) {
+    if (mode === root.mode) return false
+    if (demoing) { wantMode = mode; return true }
+    if (!runAction(Model.modeCommand(mode))) return false
+    wantMode = mode
+    return true
+  }
+
+  function setProtocol(protocol) {
+    if (protocol === root.protocol) return false
+    if (demoing) { wantProtocol = protocol; return true }
+    if (!runAction(Model.protocolCommand(protocol))) return false
+    wantProtocol = protocol
+    return true
+  }
+
+  function setFamilies(filter) {
+    if (filter === root.families) return false
+    if (demoing) { wantFamilies = filter; return true }
+    if (!runAction(Model.familiesCommand(filter))) return false
+    wantFamilies = filter
+    return true
+  }
+
+  // Run what clears the current problem in a terminal: accept the terms,
+  // start the service, or register this device.
+  function fix() {
+    var command = Model.setupCommand(problem)
+    if (!demoing && command.length > 0) Quickshell.execDetached(command)
+  }
+
+  function enroll() {
+    var command = Model.setupCommand("enroll", teamName)
+    if (!demoing && command.length > 0) Quickshell.execDetached(command)
+  }
+
+  function verify() {
+    if (demoing) { trace = Model.parseTrace(Model.demo(demo).trace); return }
+    if (!traceProc.running) {
+      traceProc.running = true
+      traceWatchdog.restart()
+    }
+  }
+
+  function openDashboard() {
+    if (!demoing) Quickshell.execDetached(["xdg-open", registration.account === "team"
+      ? "https://one.dash.cloudflare.com/" : "https://1.1.1.1/"])
+  }
+
+  function settleAction(exitCode, output) {
+    var found = Model.problem(output)
+    if (found !== "") problem = found
+    if (exitCode === 0 && found === "") lastError = ""
+    else if (Model.refusedBySwitchLock(output)) lastError = "locked"
+    else if (found === "") lastError = output.trim().split("\n")[0].slice(0, 200) || ("warp-cli exited with " + exitCode)
+    wantConnected = -1
+    wantMode = ""
+    wantProtocol = ""
+    wantFamilies = ""
+    refresh()
+    readDetails()
+    delayedRefresh.restart()
+  }
+
+  onPanelOpenChanged: if (panelOpen) { refresh(); readDetails() }
+  onDemoChanged: applyDemo()
+  Component.onCompleted: if (demoing) applyDemo()
+
+  Timer {
+    interval: root.panelOpen ? 3000 : root.idleInterval
+    running: !root.demoing && root.probed && root.installed
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: root.refresh()
+  }
+
+  // warp-cli can hang when warp-svc is wedged; a read that never exits would
+  // block every later one.
+  Timer {
+    id: watchdog
+    interval: 10000
+    onTriggered: {
+      if (statusProc.running) statusProc.running = false
+      if (statsProc.running) statsProc.running = false
+    }
+  }
+
+  // A connect takes a moment to settle.
+  Timer {
+    id: delayedRefresh
+    interval: 1500
+    onTriggered: root.refresh()
+  }
+
+  Timer {
+    id: flashTimer
+    interval: 2200
+    onTriggered: root.flashKey = ""
+  }
+
+  Process {
+    id: whichProc
+    command: ["which", "warp-cli"]
+    running: true
+    onExited: function(exitCode) {
+      root.probed = true
+      if (root.demoing) return
+      root.installed = exitCode === 0
+      if (root.installed) { root.refresh(); root.readDetails() }
+    }
+  }
+
+  Run {
+    id: statusProc
+    onFinished: function(exitCode, out, err) {
+      watchdog.stop()
+      if (root.demoing) return
+      var found = Model.problem(out + "\n" + err)
+      var parsed = Model.parseStatus(out)
+      if (parsed.ok) {
+        root.status = parsed
+        root.wantConnected = -1
+        // An unregistered client reports "Unable" with a registration reason.
+        root.problem = parsed.state === "unable" && /registration/i.test(parsed.reason) ? "register" : found
+        if (parsed.state === "connected" && root.panelOpen && !statsProc.running) statsProc.running = true
+        if (parsed.state !== "connected") root.stats = Model.parseStats("")
+      } else if (found !== "") {
+        root.problem = found
+      }
+    }
+  }
+
+  Process {
+    id: statsProc
+    command: Model.statsCommand()
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (!root.demoing) root.stats = Model.parseStats(text)
+    }
+  }
+
+  Process {
+    id: settingsProc
+    command: Model.settingsCommand()
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (root.demoing) return
+        var parsed = Model.parseSettings(text)
+        if (parsed.ok) root.warpSettings = parsed
+      }
+    }
+  }
+
+  Run {
+    id: registrationProc
+    onFinished: function(exitCode, out, err) {
+      if (root.demoing) return
+      var found = Model.problem(out + "\n" + err)
+      if (found === "tos" || found === "daemon") { root.problem = found; return }
+      var parsed = Model.parseRegistration(out)
+      if (exitCode === 0 && parsed.ok) {
+        root.registration = parsed
+        if (!parsed.registered) root.problem = "register"
+        else if (root.problem === "register" || root.problem === "tos") root.problem = ""
+      } else if (found === "register") {
+        root.registration = Model.parseRegistration("{}")
+        root.problem = "register"
+      }
+    }
+  }
+
+  Run {
+    id: actionProc
+    onFinished: function(exitCode, out, err) { root.settleAction(exitCode, out + "\n" + err) }
+  }
+
+  Process {
+    id: traceProc
+    command: Model.traceCommand()
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (root.demoing) return
+        root.trace = Model.parseTrace(text)
+        if (!root.trace.ok) root.lastError = "trace"
+      }
+    }
+    onExited: traceWatchdog.stop()
+  }
+
+  Timer {
+    id: traceWatchdog
+    interval: 10000
+    onTriggered: if (traceProc.running) traceProc.running = false
+  }
+}
