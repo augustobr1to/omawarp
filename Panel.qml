@@ -200,7 +200,7 @@ Panel {
     }
     // Ask Cloudflare whether this machine's traffic arrives through WARP.
     function verify(): string { warp.verify(); return "ok" }
-    function trace(): string { return warp.trace.ok ? "warp=" + warp.trace.warp + " colo=" + warp.trace.colo : "unknown" }
+    function trace(): string { return warp.traceCurrent ? "warp=" + warp.trace.warp + " colo=" + warp.trace.colo : "unknown" }
     // demo connected|off|connecting|teams|proxy|tos|unregistered; demo "" goes back.
     function demo(kind: string): string {
       omawarp.demoState = ["connected", "off", "connecting", "teams", "proxy", "tos", "unregistered"].indexOf(kind) !== -1 ? kind : ""
@@ -422,7 +422,7 @@ Panel {
 
           // What Cloudflare itself sees, from the trace check.
           Column {
-            visible: warp.trace.ok
+            visible: warp.traceCurrent
             width: parent.width
             spacing: Style.space(8)
 

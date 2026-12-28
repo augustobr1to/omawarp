@@ -66,3 +66,12 @@ test("the DNS filter never claims a state warp-cli didn't report", () => {
   assert.match(panel, /note: !warp\.familiesUnverified \? ""/)
   assert.match(panel, /strings\.t\("families\.lastSet"\)/)
 })
+
+test("connection check results are gated on the current generation", () => {
+  const service = read("Service.qml")
+  for (const handler of ["onConnectedChanged", "onLinkStateChanged", "onModeChanged"])
+    assert.match(service, new RegExp(handler + ": if \\(!demoing\\) staleTrace\\(\\)"), handler)
+  assert.match(service, /Model\.settleTrace\(stamp, now, out, traceProc\.timedOut\)/)
+  const panel = read("Panel.qml")
+  assert.match(panel, /function trace\(\): string \{ return warp\.traceCurrent \?/)
+})

@@ -281,6 +281,26 @@ function parseTrace(text) {
   return out
 }
 
+// A connection check describes the moment it started. Its stamp is the check
+// generation (bumped on every connection or mode change, connect or
+// disconnect, and new check) together with the connection and mode then. A
+// result is kept only while all of that still holds, and a check started while
+// not connected never reports traffic going through WARP.
+function traceStamp(generation, connected, state, mode) {
+  return { generation: Number(generation) || 0, connected: connected === true, state: str(state, 40), mode: str(mode, 40) }
+}
+
+// { accepted, trace }: accepted is false when the result was superseded and is
+// dropped; trace is the parsed result to show, or an empty one.
+function settleTrace(stamp, now, text, timedOut) {
+  var empty = parseTrace("")
+  if (!stamp || !now || stamp.generation !== now.generation || stamp.connected !== now.connected ||
+      stamp.state !== now.state || stamp.mode !== now.mode) return { accepted: false, trace: empty }
+  var parsed = timedOut ? empty : parseTrace(text)
+  if (!stamp.connected && (parsed.warp === "on" || parsed.warp === "plus")) return { accepted: false, trace: empty }
+  return { accepted: true, trace: parsed }
+}
+
 // Commands. Each is an argv list; the values come from the fixed lists above,
 // never from output.
 function statusCommand() { return ["warp-cli", "--json", "status"] }
@@ -382,7 +402,7 @@ if (typeof module !== "undefined") {
     words: words, parseStatus: parseStatus, needsTos: needsTos, daemonDown: daemonDown, notRegistered: notRegistered,
     parseRegistration: parseRegistration, accountKind: accountKind, normalizeMode: normalizeMode,
     normalizeProtocol: normalizeProtocol, normalizeFamilies: normalizeFamilies, parseSettings: parseSettings,
-    parseStats: parseStats, parseTrace: parseTrace, traceCommand: traceCommand, statusCommand: statusCommand,
+    parseStats: parseStats, parseTrace: parseTrace, traceStamp: traceStamp, settleTrace: settleTrace, traceCommand: traceCommand, statusCommand: statusCommand,
     statsCommand: statsCommand, settingsCommand: settingsCommand, registrationCommand: registrationCommand,
     powerCommand: powerCommand, modeCommand: modeCommand, protocolCommand: protocolCommand,
     familiesCommand: familiesCommand, safeTeam: safeTeam, setupCommand: setupCommand, problem: problem,

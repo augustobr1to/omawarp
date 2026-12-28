@@ -195,3 +195,39 @@ test("placeholder endpoints are hidden", () => {
   assert.equal(M.parseStats('{"v4_endpoint":"0.0.0.0","v6_endpoint":"::","edge":{"colo":"GRU"}}').endpoint, "")
   assert.equal(M.parseStats('{"v4_endpoint":"0.0.0.0","v6_endpoint":"2606:4700:103::2"}').endpoint, "2606:4700:103::2")
 })
+
+test("a connection check is kept only while its generation, connection and mode hold", () => {
+  const on = "ip=198.51.100.23\ncolo=GRU\nloc=BR\nwarp=on\ngateway=off"
+  const start = M.traceStamp(4, true, "connected", "warp")
+
+  // Current result accepted.
+  const kept = M.settleTrace(start, M.traceStamp(4, true, "connected", "warp"), on, false)
+  assert.equal(kept.accepted, true)
+  assert.equal(kept.trace.warp, "on")
+
+  // Result after a disconnect is discarded: the generation moved and the link is down.
+  const afterOff = M.settleTrace(start, M.traceStamp(5, false, "disconnected", "warp"), on, false)
+  assert.equal(afterOff.accepted, false)
+  assert.equal(afterOff.trace.ok, false)
+  // Even if the generation somehow matched, a changed connection still discards it.
+  assert.equal(M.settleTrace(start, M.traceStamp(4, false, "disconnected", "warp"), on, false).accepted, false)
+
+  // Result after a mode change is discarded.
+  assert.equal(M.settleTrace(start, M.traceStamp(5, true, "connected", "doh"), on, false).accepted, false)
+  assert.equal(M.settleTrace(start, M.traceStamp(4, true, "connected", "doh"), on, false).accepted, false)
+
+  // A check started while not connected never says traffic goes through WARP.
+  const offStart = M.traceStamp(7, false, "disconnected", "warp")
+  const offNow = M.traceStamp(7, false, "disconnected", "warp")
+  assert.equal(M.settleTrace(offStart, offNow, on, false).accepted, false)
+  assert.equal(M.settleTrace(offStart, offNow, on.replace("warp=on", "warp=plus"), false).accepted, false)
+  const off = M.settleTrace(offStart, offNow, on.replace("warp=on", "warp=off"), false)
+  assert.equal(off.accepted, true)
+  assert.equal(off.trace.warp, "off")
+
+  // No stamp (no check of ours running) and timeouts.
+  assert.equal(M.settleTrace(null, M.traceStamp(4, true, "connected", "warp"), on, false).accepted, false)
+  const timedOut = M.settleTrace(start, M.traceStamp(4, true, "connected", "warp"), on, true)
+  assert.equal(timedOut.accepted, true)
+  assert.equal(timedOut.trace.ok, false)
+})

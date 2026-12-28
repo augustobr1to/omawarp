@@ -38,6 +38,15 @@ Item {
   property var registration: Model.parseRegistration("")
   property var trace: Model.parseTrace("")
   readonly property bool tracing: traceProc.running
+  // Connection checks are stamped with a generation; anything that makes a
+  // check's answer stale bumps it, and an answer from an older one is dropped.
+  property int _traceGeneration: 0
+  property int _traceShownGeneration: -1
+  property var _traceStamp: null
+  // True only for a result from the current generation: what the panel and
+  // the `trace` command may report.
+  readonly property bool traceCurrent: trace.ok && _traceShownGeneration === _traceGeneration
+  readonly property string linkState: status.state
   // "tos", "daemon", "register" or "": what stops warp-cli from working.
   property string problem: ""
   property string lastError: ""
@@ -128,7 +137,7 @@ Item {
     if (demoing) { demo = next ? "connected" : "off"; return }
     if (problem !== "") { fix(); return }
     if (next === connected) return
-    if (runAction(Model.powerCommand(next))) wantConnected = next ? 1 : 0
+    if (runAction(Model.powerCommand(next))) { wantConnected = next ? 1 : 0; staleTrace() }
   }
 
   function toggle() { setConnected(!connected) }
@@ -138,6 +147,7 @@ Item {
     if (demoing) { wantMode = mode; return true }
     if (!runAction(Model.modeCommand(mode))) return false
     wantMode = mode
+    staleTrace()
     return true
   }
 
@@ -170,9 +180,22 @@ Item {
     if (!demoing && command.length > 0) Quickshell.execDetached(command)
   }
 
+  // Whatever a check found, or will find, no longer holds.
+  function staleTrace() {
+    _traceGeneration++
+    trace = Model.parseTrace("")
+  }
+
   function verify() {
-    if (demoing) { trace = Model.parseTrace(Model.demo(demo).trace); return }
-    traceProc.start(Model.traceCommand())
+    if (demoing) {
+      trace = Model.parseTrace(Model.demo(demo).trace)
+      _traceShownGeneration = _traceGeneration
+      return
+    }
+    if (traceProc.running) return
+    staleTrace()
+    _traceStamp = Model.traceStamp(_traceGeneration, connected, status.state, mode)
+    if (!traceProc.start(Model.traceCommand())) _traceStamp = null
   }
 
   function openDashboard() {
@@ -211,9 +234,10 @@ Item {
 
   onPanelOpenChanged: if (panelOpen) { refresh(); readDetails() }
   // A connection check describes the moment it ran; once the tunnel or the
-  // mode changes it no longer holds.
-  onConnectedChanged: if (!demoing) trace = Model.parseTrace("")
-  onModeChanged: if (!demoing) trace = Model.parseTrace("")
+  // mode changes it no longer holds, nor does one still running.
+  onConnectedChanged: if (!demoing) staleTrace()
+  onLinkStateChanged: if (!demoing) staleTrace()
+  onModeChanged: if (!demoing) staleTrace()
   onDemoChanged: applyDemo()
   Component.onCompleted: if (demoing) applyDemo()
 
@@ -312,8 +336,14 @@ Item {
     id: traceProc
     timeoutMs: 10000
     onFinished: function(exitCode, out, err) {
+      var stamp = root._traceStamp
+      root._traceStamp = null
       if (root.demoing) return
-      root.trace = traceProc.timedOut ? Model.parseTrace("") : Model.parseTrace(out)
+      var now = Model.traceStamp(root._traceGeneration, root.connected, root.status.state, root.mode)
+      var result = Model.settleTrace(stamp, now, out, traceProc.timedOut)
+      if (!result.accepted) return
+      root.trace = result.trace
+      root._traceShownGeneration = root._traceGeneration
       if (!root.trace.ok) root.lastError = "trace"
     }
   }

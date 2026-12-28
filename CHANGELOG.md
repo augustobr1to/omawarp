@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Marketplace review: a connection check that was still running when the connection or the mode changed can no longer fill the panel or the `trace` command with its result. Each check is stamped with a generation and the connection and mode it started under, and its answer is dropped unless all of them still hold; a check started while disconnected never reports traffic going through WARP. `trace` answers `unknown` when there is no current result.
+
 ## 1.0.4
 
 - The DNS filter tiles say when the filter shown is only the one last set in Omawarp. warp-cli doesn't report the filter, so a change made elsewhere can't show here, and the panel no longer implies it can verify it.
